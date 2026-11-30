@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clientes - OficinaPro</title>
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    font-family: Arial, sans-serif;
+    background: #f1f4f9;
+    color: #1e293b;
+}
+
+header {
+    background: #101d35;
+    color: white;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+header h1 {
+    margin: 0;
+}
+
+header p {
+    color: #cbd5e1;
+}
+
+main {
+    margin-top: 20px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+input, textarea {
+    width: 100%;
+    padding: 13px;
+    margin: 8px 0 15px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+button {
+    background: #1765d1;
+    color: white;
+    border: none;
+    padding: 13px;
+    border-radius: 8px;
+    width: 100%;
+    font-size: 16px;
+}
+
+.cliente {
+    background: #f1f4f9;
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 10px;
+}
+
+.excluir {
+    background: #dc3545;
+    margin-top: 10px;
+}
+
+a {
+    display: inline-block;
+    margin-top: 15px;
+    color: #1765d1;
+}
+
+.editar { background: #0f766e; margin-top: 10px; }
+.cancelar { background: #64748b; margin-top: 10px; }
+.aviso { color: #475569; font-size: 14px; }
+</style>
+</head>
+<body>
+<header><h1>OficinaPro</h1><p>Cadastro de clientes</p></header>
+<main>
+<div class="card">
+<h2 id="tituloFormulario">Novo cliente</h2>
+<label for="nome">Nome completo</label>
+<input id="nome" type="text" placeholder="Nome do cliente">
+<label for="telefone">Telefone</label>
+<input id="telefone" type="tel" placeholder="Telefone">
+<label for="observacao">Observações</label>
+<textarea id="observacao" placeholder="Informações adicionais"></textarea>
+<button id="botaoSalvar" onclick="salvarCliente()">Salvar cliente</button>
+<button id="botaoCancelar" class="cancelar" onclick="cancelarEdicao()" style="display:none">Cancelar edição</button>
+</div>
+<div class="card">
+<h2>Clientes cadastrados</h2>
+<input id="busca" type="search" placeholder="Pesquisar por nome ou telefone" oninput="mostrarClientes()" aria-label="Pesquisar clientes">
+<div id="lista"></div>
+</div>
+<a href="index.html">← Voltar ao painel</a>
+</main>
+<script>
+let clientes = JSON.parse(localStorage.getItem("clientes") || "[]");
+let clienteEmEdicao = null;
+
+// Mesmo formato de ID usado no cadastro de veículos.
+function novoId() {
+    return "id_" + Date.now() + "_" + Math.random().toString(36).slice(2, 11);
+}
+
+// Preserva os clientes antigos e acrescenta apenas os IDs que faltam.
+let alterouClientes = false;
+clientes.forEach(function(cliente) {
+    if (!cliente.id) {
+        cliente.id = novoId();
+        alterouClientes = true;
+    }
+});
+if (alterouClientes) {
+    localStorage.setItem("clientes", JSON.stringify(clientes));
+}
+
+// Associa veículos antigos somente quando o nome corresponde a um único cliente.
+let veiculos = JSON.parse(localStorage.getItem("veiculos") || "[]");
+let alterouVeiculos = false;
+veiculos.forEach(function(veiculo) {
+    if (!veiculo.clienteId && veiculo.proprietario) {
+        let encontrados = clientes.filter(function(cliente) {
+            return cliente.nome === veiculo.proprietario;
+        });
+        if (encontrados.length === 1) {
+            veiculo.clienteId = encontrados[0].id;
+            alterouVeiculos = true;
+        }
+    }
+});
+if (alterouVeiculos) {
+    localStorage.setItem("veiculos", JSON.stringify(veiculos));
+}
+
+function salvarCliente() {
+    let nome = document.getElementById("nome").value.trim();
+    let telefone = document.getElementById("telefone").value.trim();
+    let observacao = document.getElementById("observacao").value.trim();
+    if (!nome) {
+        alert("Digite o nome do cliente!");
+        return;
+    }
+
+    if (clienteEmEdicao !== null) {
+        let cliente = clientes.find(function(item) { return item.id === clienteEmEdicao; });
+        if (!cliente) {
+            alert("Cliente não encontrado.");
+            cancelarEdicao();
+            return;
+        }
+        cliente.nome = nome;
+        cliente.telefone = telefone;
+        cliente.observacao = observacao;
+        // Atualiza também o nome exibido como informação de compatibilidade.
+        veiculos.forEach(function(veiculo) {
+            if (veiculo.clienteId === cliente.id) {
+                veiculo.proprietario = nome;
+            }
+        });
+        localStorage.setItem("veiculos", JSON.stringify(veiculos));
+        alert("Cliente atualizado!");
+    } else {
+        clientes.push({ id: novoId(), nome: nome, telefone: telefone, observacao: observacao });
+        alert("Cliente cadastrado!");
+    }
+    localStorage.setItem("clientes", JSON.stringify(clientes));
+    cancelarEdicao();
+    mostrarClientes();
+}
+
+function editarCliente(id) {
+    let cliente = clientes.find(function(item) { return item.id === id; });
+    if (!cliente) return;
+    clienteEmEdicao = id;
+    document.getElementById("nome").value = cliente.nome || "";
+    document.getElementById("telefone").value = cliente.telefone || "";
+    document.getElementById("observacao").value = cliente.observacao || "";
+    document.getElementById("tituloFormulario").textContent = "Editar cliente";
+    document.getElementById("botaoSalvar").textContent = "Salvar alterações";
+    document.getElementById("botaoCancelar").style.display = "block";
+    window.scrollTo(0, 0);
+    document.getElementById("nome").focus();
+}
+
+function cancelarEdicao() {
+    clienteEmEdicao = null;
+    ["nome", "telefone", "observacao"].forEach(function(id) {
+        document.getElementById(id).value = "";
+    });
+    document.getElementById("tituloFormulario").textContent = "Novo cliente";
+    document.getElementById("botaoSalvar").textContent = "Salvar cliente";
+    document.getElementById("botaoCancelar").style.display = "none";
+}
+
+function excluirCliente(id) {
+    let cliente = clientes.find(function(item) { return item.id === id; });
+    if (!cliente) return;
+    // Nomes antigos sem ID podem ser ambíguos: bloqueamos por segurança.
+    let possuiVeiculos = veiculos.some(function(veiculo) {
+        return veiculo.clienteId === id ||
+            (!veiculo.clienteId && veiculo.proprietario === cliente.nome);
+    });
+    if (possuiVeiculos) {
+        alert("Este cliente possui veículo(s) vinculado(s). Exclua ou transfira os veículos antes de excluir o cliente.");
+        return;
+    }
+    if (!confirm("Deseja realmente excluir o cliente " + cliente.nome + "?")) return;
+    clientes = clientes.filter(function(item) { return item.id !== id; });
+    localStorage.setItem("clientes", JSON.stringify(clientes));
+    if (clienteEmEdicao === id) cancelarEdicao();
+    mostrarClientes();
+}
+
+function mostrarClientes() {
+    let lista = document.getElementById("lista");
+    let busca = document.getElementById("busca").value.trim().toLowerCase();
+    lista.innerHTML = "";
+    let encontrados = clientes.filter(function(cliente) {
+        return String(cliente.nome || "").toLowerCase().includes(busca) ||
+            String(cliente.telefone || "").toLowerCase().includes(busca);
+    });
+    encontrados.forEach(function(cliente) {
+        let item = document.createElement("div");
+        item.className = "cliente";
+        let nome = document.createElement("strong");
+        nome.textContent = cliente.nome;
+        let telefone = document.createElement("p");
+        telefone.textContent = "Telefone: " + (cliente.telefone || "Não informado");
+        let observacao = document.createElement("p");
+        observacao.textContent = cliente.observacao || "";
+        let quantidade = veiculos.filter(function(veiculo) {
+            return veiculo.clienteId === cliente.id;
+        }).length;
+        let historico = document.createElement("p");
+        historico.className = "aviso";
+        historico.textContent = "Veículos vinculados: " + quantidade;
+        let editar = document.createElement("button");
+        editar.className = "editar";
+        editar.textContent = "Editar cliente";
+        editar.onclick = function() { editarCliente(cliente.id); };
+        let excluir = document.createElement("button");
+        excluir.className = "excluir";
+        excluir.textContent = "Excluir cliente";
+        excluir.onclick = function() { excluirCliente(cliente.id); };
+        [nome, telefone, observacao, historico, editar, excluir].forEach(function(el) {
+            item.appendChild(el);
+        });
+        lista.appendChild(item);
+    });
+    if (encontrados.length === 0) {
+        let aviso = document.createElement("p");
+        aviso.textContent = busca ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado.";
+        lista.appendChild(aviso);
+    }
+}
+mostrarClientes();
+</script>
+</body>
+</html>

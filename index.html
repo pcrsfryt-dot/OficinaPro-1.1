@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OficinaPro - Painel</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #f1f4f9;
+  color: #1e293b;
+}
+
+header {
+  background: #101d35;
+  color: white;
+  padding: 25px 20px;
+  border-radius: 14px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 30px;
+}
+
+header p {
+  margin-bottom: 0;
+  color: #cbd5e1;
+}
+
+h2 {
+  font-size: 21px;
+  margin-top: 28px;
+}
+
+.resumo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cartao {
+  background: white;
+  padding: 18px 14px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #0000000a;
+  border-left: 4px solid #1765d1;
+}
+
+.cartao p {
+  margin: 0;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.cartao strong {
+  display: block;
+  margin-top: 12px;
+  font-size: 30px;
+  color: #101d35;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 17px;
+  background: white;
+  color: #101d35;
+  border-radius: 12px;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px #0000000a;
+  border-left: 4px solid #1765d1;
+}
+
+.menu a:active {
+  background: #dbeafe;
+}
+
+.menu .emoji {
+  font-size: 23px;
+}
+
+.menu .futuro {
+  border-left-color: #94a3b8;
+  color: #64748b;
+}
+
+footer {
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+  margin: 35px 0 15px;
+}
+
+@media (max-width: 360px) {
+  .resumo {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🔧 OficinaPro</h1>
+  <p>Sistema de Gestão de Oficinas</p>
+</header>
+
+<main>
+
+  <h2>📊 Resumo da oficina</h2>
+
+  <section class="resumo">
+
+    <div class="cartao">
+      <p>👥 Clientes cadastrados</p>
+      <strong id="totalClientes">0</strong>
+    </div>
+
+    <div class="cartao">
+      <p>🚗 Veículos cadastrados</p>
+      <strong id="totalVeiculos">0</strong>
+    </div>
+
+    <div class="cartao">
+      <p>📅 Agendamentos</p>
+      <strong id="totalAgenda">0</strong>
+    </div>
+
+    <div class="cartao">
+      <p>🔧 Ordens de Serviço</p>
+      <strong id="totalOrdens">0</strong>
+    </div>
+
+  </section>
+
+  <h2>📋 Menu de funções</h2>
+
+  <nav class="menu">
+
+    <a href="cliente.html">
+      <span class="emoji">👥</span>
+      Cadastro de clientes
+    </a>
+
+    <a href="veiculo.html">
+      <span class="emoji">🚗</span>
+      Cadastro de veículos
+    </a>
+
+    <a href="orcamentos.html">
+  <span class="emoji">🖨️</span>
+  Imprimir Orçamentos
+    </a>
+
+    <a href="ordens.html">
+      <span class="emoji">🔧</span>
+      Ordens de Serviço
+    </a>
+
+    <a href="agendam.html">
+      <span class="emoji">📅</span>
+      Agenda de Serviços
+    </a>
+
+    <a href="financeiro.html">
+  <span class="emoji">💰</span>
+  Controle Financeiro
+</a>
+    
+<a href="estoque.html">
+  <span class="emoji">📦</span>
+  Controle de estoque
+</a>
+
+  </nav>
+
+</main>
+
+<footer>
+  OficinaPro © 2026 - Sistema de Gestão
+</footer>
+
+<script>
+
+function contarRegistros(chave) {
+  try {
+    const dados = JSON.parse(
+      localStorage.getItem(chave) || "[]"
+    );
+
+    return Array.isArray(dados) ? dados.length : 0;
+  } catch (erro) {
+    console.error("Erro ao ler:", chave, erro);
+    return 0;
+  }
+}
+
+function atualizarPainel() {
+
+  document.getElementById("totalClientes")
+    .textContent = contarRegistros("clientes");
+
+  document.getElementById("totalVeiculos")
+    .textContent = contarRegistros("veiculos");
+
+  document.getElementById("totalAgenda")
+    .textContent = contarRegistros("agendamentos");
+
+  document.getElementById("totalOrdens")
+    .textContent = contarRegistros("ordensServico");
+
+}
+
+atualizarPainel();
+
+window.addEventListener("pageshow", atualizarPainel);
+
+document.addEventListener(
+  "visibilitychange",
+  function() {
+    if (!document.hidden) atualizarPainel();
+  }
+);
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agenda - OficinaPro</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  background: #f1f4f9;
+  color: #1e293b;
+}
+
+header {
+  background: #101d35;
+  color: white;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+header h1 { margin: 0; }
+header p { color: #cbd5e1; }
+
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  margin-top: 20px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 13px;
+  margin: 8px 0 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+  background: white;
+}
+
+button {
+  width: 100%;
+  padding: 13px;
+  background: #1765d1;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.agendamento {
+  background: #f1f4f9;
+  padding: 15px;
+  border-radius: 8px;
+  margin-top: 12px;
+}
+
+.agendamento p { margin: 8px 0; }
+
+.excluir { background: #dc3545; }
+.editar { background: #64748b; }
+.cancelar { background: #64748b; }
+
+.status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #dbeafe;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+a {
+  display: inline-block;
+  margin-top: 20px;
+  color: #1765d1;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>OficinaPro</h1>
+  <p>Agenda de Serviços</p>
+</header>
+
+<div class="card">
+  <h2 id="tituloFormulario">Novo agendamento</h2>
+
+  <label>Cliente</label>
+  <select id="cliente" onchange="carregarVeiculos()">
+    <option value="">Selecione um cliente</option>
+  </select>
+
+  <label>Veículo</label>
+  <select id="veiculo">
+    <option value="">Selecione um veículo</option>
+  </select>
+
+  <label>Data</label>
+  <input type="date" id="data">
+
+  <label>Horário</label>
+  <input type="time" id="horario">
+
+  <label>Serviço solicitado</label>
+  <input id="servico"
+    placeholder="Ex: Troca de óleo">
+
+  <label>Observações</label>
+  <textarea id="observacao"
+    placeholder="Informações adicionais"></textarea>
+
+  <label>Status</label>
+  <select id="status">
+    <option>Agendado</option>
+    <option>Em andamento</option>
+    <option>Concluído</option>
+    <option>Cancelado</option>
+  </select>
+
+  <button id="botaoSalvar" onclick="salvarAgendamento()">
+    Salvar agendamento
+  </button>
+
+  <button id="botaoCancelar"
+    class="cancelar"
+    onclick="limparFormulario()"
+    style="display:none">
+    Cancelar edição
+  </button>
+</div>
+
+<div class="card">
+  <h2>Agendamentos cadastrados</h2>
+
+  <input id="pesquisa"
+    placeholder="Pesquisar cliente, placa ou serviço"
+    oninput="mostrarAgendamentos()">
+
+  <div id="lista"></div>
+</div>
+
+<a href="index.html">← Voltar ao painel</a>
+
+<script>
+const CHAVE = "agendamentos";
+let clientes = [];
+let veiculos = [];
+let agendamentos = [];
+let editandoId = null;
+
+function lerDados(chave) {
+  try {
+    const dados = JSON.parse(
+      localStorage.getItem(chave) || "[]"
+    );
+    return Array.isArray(dados) ? dados : [];
+  } catch (erro) {
+    alert("Erro ao ler os dados de " + chave);
+    return [];
+  }
+}
+
+function criarId() {
+  if (window.crypto && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return Date.now().toString(36) +
+    Math.random().toString(36).slice(2);
+}
+
+function atualizarDados() {
+  clientes = lerDados("clientes");
+  veiculos = lerDados("veiculos");
+}
+
+function clienteDoVeiculo(veiculo) {
+  if (veiculo.clienteId != null) {
+    return clientes.find(c =>
+      String(c.id) === String(veiculo.clienteId)
+    );
+  }
+
+  // Compatibilidade com veículos antigos
+  const iguais = clientes.filter(c =>
+    c.nome === veiculo.proprietario
+  );
+
+  return iguais.length === 1 ? iguais[0] : null;
+}
+
+function carregarClientes() {
+  atualizarDados();
+
+  const campo = document.getElementById("cliente");
+  campo.innerHTML =
+    '<option value="">Selecione um cliente</option>';
+
+  clientes.forEach((cliente, indice) => {
+    const opcao = document.createElement("option");
+    opcao.value = indice;
+    opcao.textContent = cliente.nome;
+    campo.appendChild(opcao);
+  });
+}
+
+function carregarVeiculos() {
+  const campo = document.getElementById("veiculo");
+  const indiceCliente =
+    document.getElementById("cliente").value;
+
+  campo.innerHTML =
+    '<option value="">Selecione um veículo</option>';
+
+  if (indiceCliente === "") return;
+
+  const cliente = clientes[Number(indiceCliente)];
+
+  veiculos.forEach((veiculo, indice) => {
+    const dono = clienteDoVeiculo(veiculo);
+
+    if (dono && dono === cliente) {
+      const opcao = document.createElement("option");
+      opcao.value = indice;
+      opcao.textContent =
+        veiculo.marca + " " + veiculo.modelo +
+        " - " + veiculo.placa;
+
+      campo.appendChild(opcao);
+    }
+  });
+}
+
+function salvarDados() {
+  try {
+    localStorage.setItem(
+      CHAVE,
+      JSON.stringify(agendamentos)
+    );
+    return true;
+  } catch (erro) {
+    alert("Não foi possível salvar o agendamento.");
+    return false;
+  }
+}
+
+function salvarAgendamento() {
+  const indiceCliente =
+    document.getElementById("cliente").value;
+  const indiceVeiculo =
+    document.getElementById("veiculo").value;
+
+  const data = document.getElementById("data").value;
+  const horario =
+    document.getElementById("horario").value;
+  const servico =
+    document.getElementById("servico").value.trim();
+  const observacao =
+    document.getElementById("observacao").value.trim();
+  const status =
+    document.getElementById("status").value;
+
+  if (indiceCliente === "" ||
+      indiceVeiculo === "" ||
+      !data || !horario || !servico) {
+    alert("Preencha cliente, veículo, data, horário e serviço!");
+    return;
+  }
+
+  const cliente = clientes[Number(indiceCliente)];
+  const veiculo = veiculos[Number(indiceVeiculo)];
+
+  if (!cliente || !veiculo ||
+      clienteDoVeiculo(veiculo) !== cliente) {
+    alert("Selecione um veículo válido desse cliente.");
+    return;
+  }
+
+  const conflito = agendamentos.some(a =>
+    a.id !== editandoId &&
+    a.data === data &&
+    a.horario === horario &&
+    a.status !== "Cancelado"
+  );
+
+  if (conflito) {
+    alert("Já existe um atendimento nesse horário!");
+    return;
+  }
+
+  const registro = {
+    id: editandoId || criarId(),
+    clienteId: cliente.id ?? null,
+    clienteNome: cliente.nome,
+    veiculoId: veiculo.id ?? null,
+    placa: veiculo.placa,
+    marca: veiculo.marca,
+    modelo: veiculo.modelo,
+    data,
+    horario,
+    servico,
+    observacao,
+    status
+  };
+
+  const anteriores = [...agendamentos];
+
+  if (editandoId) {
+    const indice = agendamentos.findIndex(
+      a => a.id === editandoId
+    );
+
+    if (indice === -1) {
+      alert("Agendamento não encontrado.");
+      return;
+    }
+
+    agendamentos[indice] = registro;
+  } else {
+    agendamentos.push(registro);
+  }
+
+  if (!salvarDados()) {
+    agendamentos = anteriores;
+    return;
+  }
+
+  limparFormulario();
+  mostrarAgendamentos();
+  alert("Agendamento salvo com sucesso!");
+}
+
+function limparFormulario() {
+  editandoId = null;
+
+  document.getElementById("cliente").value = "";
+  carregarVeiculos();
+
+  ["data", "horario", "servico", "observacao"]
+    .forEach(id => {
+      document.getElementById(id).value = "";
+    });
+
+  document.getElementById("status").value =
+    "Agendado";
+
+  document.getElementById("tituloFormulario")
+    .textContent = "Novo agendamento";
+
+  document.getElementById("botaoSalvar")
+    .textContent = "Salvar agendamento";
+
+  document.getElementById("botaoCancelar")
+    .style.display = "none";
+}
+
+function editarAgendamento(id) {
+  const a = agendamentos.find(item => item.id === id);
+  if (!a) return;
+
+  atualizarDados();
+  carregarClientes();
+
+  let indiceCliente = clientes.findIndex(c =>
+    a.clienteId != null &&
+    String(c.id) === String(a.clienteId)
+  );
+
+  if (indiceCliente === -1) {
+    const iguais = clientes
+      .map((c, i) => ({ c, i }))
+      .filter(item => item.c.nome === a.clienteNome);
+
+    if (iguais.length === 1) {
+      indiceCliente = iguais[0].i;
+    }
+  }
+
+  if (indiceCliente === -1) {
+    alert("Cliente não encontrado. Confira o cadastro.");
+    return;
+  }
+
+  document.getElementById("cliente").value =
+    String(indiceCliente);
+
+  carregarVeiculos();
+
+  const campoVeiculo =
+    document.getElementById("veiculo");
+
+  const opcoes = Array.from(campoVeiculo.options);
+
+  const opcao = opcoes.find(op => {
+    if (op.value === "") return false;
+
+    const v = veiculos[Number(op.value)];
+
+    return a.veiculoId != null && v.id != null
+      ? String(v.id) === String(a.veiculoId)
+      : v.placa === a.placa;
+  });
+
+  if (!opcao) {
+    alert("Veículo não encontrado. Confira o cadastro.");
+    return;
+  }
+
+  campoVeiculo.value = opcao.value;
+
+  document.getElementById("data").value = a.data;
+  document.getElementById("horario").value = a.horario;
+  document.getElementById("servico").value = a.servico;
+  document.getElementById("observacao").value =
+    a.observacao || "";
+  document.getElementById("status").value = a.status;
+
+  editandoId = id;
+
+  document.getElementById("tituloFormulario")
+    .textContent = "Editar agendamento";
+
+  document.getElementById("botaoSalvar")
+    .textContent = "Salvar alterações";
+
+  document.getElementById("botaoCancelar")
+    .style.display = "block";
+
+  window.scrollTo(0, 0);
+}
+
+function excluirAgendamento(id) {
+  if (!confirm("Deseja excluir este agendamento?")) {
+    return;
+  }
+
+  const anteriores = [...agendamentos];
+
+  agendamentos = agendamentos.filter(
+    a => a.id !== id
+  );
+
+  if (!salvarDados()) {
+    agendamentos = anteriores;
+    return;
+  }
+
+  if (editandoId === id) limparFormulario();
+
+  mostrarAgendamentos();
+}
+
+function criarTexto(elemento, texto) {
+  const p = document.createElement(elemento);
+  p.textContent = texto;
+  return p;
+}
+
+function mostrarAgendamentos() {
+  const lista = document.getElementById("lista");
+  const pesquisa = document.getElementById("pesquisa")
+    .value.toLowerCase().trim();
+
+  lista.innerHTML = "";
+
+  const encontrados = agendamentos
+    .filter(a => {
+      const texto = [
+        a.clienteNome, a.placa, a.servico
+      ].join(" ").toLowerCase();
+
+      return texto.includes(pesquisa);
+    })
+    .sort((a, b) =>
+      (a.data + a.horario)
+        .localeCompare(b.data + b.horario)
+    );
+
+  if (encontrados.length === 0) {
+    lista.appendChild(
+      criarTexto("p", "Nenhum agendamento encontrado.")
+    );
+    return;
+  }
+
+  encontrados.forEach(a => {
+    const item = document.createElement("div");
+    item.className = "agendamento";
+
+    const dataFormatada = a.data
+      .split("-").reverse().join("/");
+
+    item.appendChild(
+      criarTexto("strong", a.servico)
+    );
+
+    item.appendChild(
+      criarTexto("p", "Cliente: " + a.clienteNome)
+    );
+
+    item.appendChild(
+      criarTexto(
+        "p",
+        "Veículo: " + a.marca + " " +
+        a.modelo + " | Placa: " + a.placa
+      )
+    );
+
+    item.appendChild(
+      criarTexto(
+        "p",
+        "Data: " + dataFormatada +
+        " às " + a.horario
+      )
+    );
+
+    if (a.observacao) {
+      item.appendChild(
+        criarTexto("p", "Obs.: " + a.observacao)
+      );
+    }
+
+    const status = document.createElement("span");
+    status.className = "status";
+    status.textContent = a.status;
+    item.appendChild(status);
+
+    const editar = document.createElement("button");
+    editar.className = "editar";
+    editar.textContent = "Editar";
+    editar.onclick = () => editarAgendamento(a.id);
+
+    const excluir = document.createElement("button");
+    excluir.className = "excluir";
+    excluir.textContent = "Excluir";
+    excluir.onclick = () => excluirAgendamento(a.id);
+
+    item.appendChild(editar);
+    item.appendChild(excluir);
+    lista.appendChild(item);
+  });
+}
+
+function iniciar() {
+  agendamentos = lerDados(CHAVE);
+
+  // Garante IDs para registros anteriores.
+  let alterado = false;
+
+  agendamentos.forEach(a => {
+    if (!a.id) {
+      a.id = criarId();
+      alterado = true;
+    }
+  });
+
+  if (alterado) salvarDados();
+
+  carregarClientes();
+  mostrarAgendamentos();
+}
+
+iniciar();
+</script>
+
+</body>
+</html>

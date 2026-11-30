@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ordens de Serviço - OficinaPro</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;font-family:Arial,sans-serif;background:#f1f4f9;color:#1e293b}header{background:#101d35;color:white;padding:20px;border-radius:12px}header h1{margin:0}header p{color:#cbd5e1}.card{background:white;padding:20px;border-radius:12px;margin-top:20px}input,select,textarea{width:100%;padding:13px;margin:8px 0 15px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;background:white}label{display:block;font-weight:bold}button{width:100%;padding:13px;background:#1765d1;color:white;border:0;border-radius:8px;font-size:16px;margin-top:8px;cursor:pointer}.secundario{background:#64748b}.excluir{background:#dc3545}.os{background:#f1f4f9;padding:15px;border-radius:8px;margin-top:12px;overflow-wrap:anywhere}.os p{margin:8px 0}a{display:inline-block;margin-top:20px;color:#1765d1}.linha{display:grid;grid-template-columns:1fr 1fr;gap:12px}.total{font-size:20px;font-weight:bold;margin:8px 0 16px}.aviso{color:#9a3412} @media(max-width:560px){.linha{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>OficinaPro</h1><p>Ordens de Serviço</p></header>
+<section class="card">
+<h2 id="tituloFormulario">Nova ordem de serviço</h2>
+<label for="cliente">Cliente</label><select id="cliente" onchange="carregarVeiculos()"><option value="">Selecione um cliente</option></select>
+<label for="veiculo">Veículo</label><select id="veiculo"><option value="">Selecione primeiro o cliente</option></select>
+<label for="problema">Problema relatado</label><textarea id="problema" rows="3" placeholder="O que o cliente informou?"></textarea>
+<label for="servico">Serviço realizado / a realizar</label><textarea id="servico" rows="3" placeholder="Descreva o serviço"></textarea>
+<div class="linha"><div><label for="maoDeObra">Mão de obra (R$)</label><input id="maoDeObra" type="number" min="0" step="0.01" value="0" oninput="atualizarTotal()"></div><div><label for="pecas">Peças (R$)</label><input id="pecas" type="number" min="0" step="0.01" value="0" oninput="atualizarTotal()"></div></div>
+<div class="total" id="total">Total: R$ 0,00</div>
+<label for="status">Status</label><select id="status"><option>Aberta</option><option>Em andamento</option><option>Aguardando peças</option><option>Concluída</option></select>
+<button onclick="salvarOS()" id="botaoSalvar">Salvar OS</button><button class="secundario" onclick="cancelarEdicao()" id="botaoCancelar" hidden>Cancelar edição</button>
+</section>
+<section class="card"><h2>Ordens cadastradas</h2><label for="busca">Pesquisar por número, cliente ou placa</label><input id="busca" placeholder="Digite para pesquisar" oninput="mostrarOrdens()"><div id="lista"></div></section>
+<a href="index.html">← Voltar ao painel</a>
+<script>
+const CHAVE_OS = 'ordensServico';
+const ler = chave => {try {const dados=JSON.parse(localStorage.getItem(chave)||'[]');return Array.isArray(dados)?dados:[]}catch(e){return []}};
+let clientes=ler('clientes'),veiculos=ler('veiculos'),ordens=ler(CHAVE_OS);
+let editandoId=null;
+const novoId=()=> 'id_'+Date.now()+'_'+Math.random().toString(36).slice(2,11);
+const dinheiro=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const salvarDados=()=>localStorage.setItem(CHAVE_OS,JSON.stringify(ordens));
+// Compatibilidade com cadastros antigos: acrescenta IDs sem remover dados.
+let mudouCliente=false,mudouVeiculo=false;
+clientes.forEach(c=>{if(!c.id){c.id=novoId();mudouCliente=true}});
+if(mudouCliente)localStorage.setItem('clientes',JSON.stringify(clientes));
+veiculos.forEach(v=>{if(!v.id){v.id=novoId();mudouVeiculo=true}if(!v.clienteId&&v.proprietario){const candidatos=clientes.filter(c=>c.nome===v.proprietario);if(candidatos.length===1){v.clienteId=candidatos[0].id;mudouVeiculo=true}}});
+if(mudouVeiculo)localStorage.setItem('veiculos',JSON.stringify(veiculos));
+const nomeCliente=id=>clientes.find(c=>c.id===id)?.nome||'Cliente não encontrado';
+const nomeVeiculo=id=>{const v=veiculos.find(v=>v.id===id);return v?(v.marca+' '+v.modelo+' — '+v.placa):'Veículo não encontrado'};
+function carregarClientes(){const s=document.getElementById('cliente');s.innerHTML='<option value="">Selecione um cliente</option>';clientes.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.nome;s.appendChild(o)})}
+function carregarVeiculos(selecionado=''){const id=document.getElementById('cliente').value,s=document.getElementById('veiculo');s.innerHTML='<option value="">Selecione um veículo</option>';veiculos.filter(v=>v.clienteId===id).forEach(v=>{const o=document.createElement('option');o.value=v.id;o.textContent=v.marca+' '+v.modelo+' — '+v.placa;s.appendChild(o)});s.value=selecionado}
+function valor(id){return Number(document.getElementById(id).value)}
+function atualizarTotal(){const a=valor('maoDeObra'),b=valor('pecas');document.getElementById('total').textContent='Total: '+dinheiro((Number.isFinite(a)?a:0)+(Number.isFinite(b)?b:0))}
+function proximoNumero(){return ordens.reduce((m,o)=>Math.max(m,Number(o.numero)||0),0)+1}
+function salvarOS(){const clienteId=document.getElementById('cliente').value,veiculoId=document.getElementById('veiculo').value,problema=document.getElementById('problema').value.trim(),servico=document.getElementById('servico').value.trim(),maoDeObra=valor('maoDeObra'),pecas=valor('pecas'),status=document.getElementById('status').value;
+if(!clientes.some(c=>c.id===clienteId)||!veiculos.some(v=>v.id===veiculoId&&v.clienteId===clienteId)){alert('Selecione um cliente e um veículo vinculado a ele.');return}
+if(!problema){alert('Descreva o problema relatado.');return}
+if(!Number.isFinite(maoDeObra)||!Number.isFinite(pecas)||maoDeObra<0||pecas<0){alert('Informe valores válidos, iguais ou maiores que zero.');return}
+if(editandoId){const o=ordens.find(o=>o.id===editandoId);if(!o){alert('OS não encontrada.');return}Object.assign(o,{clienteId,veiculoId,problema,servico,maoDeObra,pecas,status})}else{ordens.push({id:novoId(),numero:proximoNumero(),criadaEm:new Date().toISOString(),clienteId,veiculoId,problema,servico,maoDeObra,pecas,status})}
+try{salvarDados()}catch(e){alert('Não foi possível salvar. Verifique o armazenamento do navegador.');return}
+cancelarEdicao();mostrarOrdens();alert('Ordem de serviço salva!')}
+function cancelarEdicao(){editandoId=null;['cliente','veiculo','problema','servico'].forEach(id=>document.getElementById(id).value='');document.getElementById('maoDeObra').value='0';document.getElementById('pecas').value='0';document.getElementById('status').value='Aberta';document.getElementById('tituloFormulario').textContent='Nova ordem de serviço';document.getElementById('botaoSalvar').textContent='Salvar OS';document.getElementById('botaoCancelar').hidden=true;carregarVeiculos();atualizarTotal()}
+function editarOS(id){const o=ordens.find(o=>o.id===id);if(!o)return;editandoId=id;document.getElementById('cliente').value=o.clienteId;carregarVeiculos(o.veiculoId);document.getElementById('problema').value=o.problema;document.getElementById('servico').value=o.servico||'';document.getElementById('maoDeObra').value=o.maoDeObra;document.getElementById('pecas').value=o.pecas;document.getElementById('status').value=o.status;document.getElementById('tituloFormulario').textContent='Editar OS nº '+o.numero;document.getElementById('botaoSalvar').textContent='Salvar alterações';document.getElementById('botaoCancelar').hidden=false;atualizarTotal();window.scrollTo({top:0,behavior:'smooth'})}
+function excluirOS(id){if(!confirm('Deseja realmente excluir esta ordem de serviço?'))return;ordens=ordens.filter(o=>o.id!==id);try{salvarDados()}catch(e){alert('Não foi possível excluir.');return}if(editandoId===id)cancelarEdicao();mostrarOrdens()}
+function mostrarOrdens(){const lista=document.getElementById('lista'),busca=document.getElementById('busca').value.trim().toLowerCase();lista.innerHTML='';const encontrados=ordens.filter(o=>[o.numero,nomeCliente(o.clienteId),nomeVeiculo(o.veiculoId)].join(' ').toLowerCase().includes(busca)).slice().reverse();if(!encontrados.length){lista.textContent=busca?'Nenhuma OS encontrada.':'Nenhuma OS cadastrada.';return}
+encontrados.forEach(o=>{const item=document.createElement('div');item.className='os';const titulo=document.createElement('strong');titulo.textContent='OS nº '+o.numero+' — '+o.status;item.appendChild(titulo);const linhas=['Cliente: '+nomeCliente(o.clienteId),'Veículo: '+nomeVeiculo(o.veiculoId),'Problema: '+o.problema,'Serviço: '+(o.servico||'Não informado'),'Mão de obra: '+dinheiro(o.maoDeObra),'Peças: '+dinheiro(o.pecas),'Total: '+dinheiro(Number(o.maoDeObra)+Number(o.pecas))];linhas.forEach(l=>{const p=document.createElement('p');p.textContent=l;item.appendChild(p)});const editar=document.createElement('button');editar.textContent='Editar OS';editar.onclick=()=>editarOS(o.id);const excluir=document.createElement('button');excluir.textContent='Excluir OS';excluir.className='excluir';excluir.onclick=()=>excluirOS(o.id);item.append(editar,excluir);lista.appendChild(item)})}
+carregarClientes();carregarVeiculos();atualizarTotal();mostrarOrdens();
+</script>
+</body>
+</html>

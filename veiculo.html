@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Veículos - OficinaPro</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    font-family: Arial, sans-serif;
+    background: #f1f4f9;
+    color: #1e293b;
+}
+
+header {
+    background: #101d35;
+    color: white;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+header h1 {
+    margin: 0;
+}
+
+header p {
+    color: #cbd5e1;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-top: 20px;
+}
+
+input, select {
+    width: 100%;
+    padding: 13px;
+    margin: 8px 0 15px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 16px;
+    background: white;
+}
+
+button {
+    width: 100%;
+    padding: 13px;
+    background: #1765d1;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+.veiculo {
+    background: #f1f4f9;
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 12px;
+}
+
+.excluir {
+    background: #dc3545;
+    margin-top: 12px;
+}
+
+a {
+    display: inline-block;
+    margin-top: 20px;
+    color: #1765d1;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>OficinaPro</h1>
+    <p>Cadastro de veículos</p>
+</header>
+
+<div class="card">
+
+    <h2>Novo veículo</h2>
+
+    <label>Proprietário</label>
+    <select id="proprietario">
+        <option value="">Selecione um cliente</option>
+    </select>
+
+    <label>Marca</label>
+    <input id="marca" placeholder="Ex: Volkswagen">
+
+    <label>Modelo</label>
+    <input id="modelo" placeholder="Ex: Gol">
+
+    <label>Placa</label>
+    <input id="placa" placeholder="Ex: ABC1D23">
+
+    <label>Ano</label>
+    <input id="ano" type="number" placeholder="Ex: 2020">
+
+    <label>Cor</label>
+    <input id="cor" placeholder="Ex: Prata">
+
+    <button onclick="salvarVeiculo()">
+        Salvar veículo
+    </button>
+
+</div>
+
+<div class="card">
+
+    <h2>Veículos cadastrados</h2>
+    <label for="busca">Pesquisar por placa ou proprietário</label>
+    <input id="busca" placeholder="Digite a placa ou o nome" oninput="mostrarVeiculos()">
+    <div id="lista"></div>
+
+</div>
+
+<a href="index.html">← Voltar ao painel</a>
+
+<script>
+// Mantém os dados já existentes no mesmo armazenamento do navegador.
+let clientes = JSON.parse(localStorage.getItem("clientes") || "[]");
+let veiculos = JSON.parse(localStorage.getItem("veiculos") || "[]");
+
+function novoId() {
+    return "id_" + Date.now() + "_" + Math.random().toString(36).slice(2, 11);
+}
+
+// Clientes antigos ainda não têm ID. Acrescentamos um sem apagar os dados.
+let clientesAlterados = false;
+clientes.forEach(function(cliente) {
+    if (!cliente.id) {
+        cliente.id = novoId();
+        clientesAlterados = true;
+    }
+});
+if (clientesAlterados) {
+    localStorage.setItem("clientes", JSON.stringify(clientes));
+}
+
+// Associa veículos antigos quando o nome identifica um único cliente.
+// Se houver nomes iguais, preserva o nome antigo para não associar ao cliente errado.
+let veiculosAlterados = false;
+veiculos.forEach(function(veiculo) {
+    if (!veiculo.clienteId && veiculo.proprietario) {
+        let encontrados = clientes.filter(function(cliente) {
+            return cliente.nome === veiculo.proprietario;
+        });
+        if (encontrados.length === 1) {
+            veiculo.clienteId = encontrados[0].id;
+            veiculosAlterados = true;
+        }
+    }
+});
+if (veiculosAlterados) {
+    localStorage.setItem("veiculos", JSON.stringify(veiculos));
+}
+
+function nomeProprietario(veiculo) {
+    let cliente = clientes.find(function(item) {
+        return item.id === veiculo.clienteId;
+    });
+    return cliente ? cliente.nome : (veiculo.proprietario || "Cliente não encontrado");
+}
+
+function carregarClientes() {
+    let campo = document.getElementById("proprietario");
+    campo.innerHTML = '<option value="">Selecione um cliente</option>';
+    clientes.forEach(function(cliente) {
+        let opcao = document.createElement("option");
+        opcao.value = cliente.id;
+        opcao.textContent = cliente.nome;
+        campo.appendChild(opcao);
+    });
+}
+
+function salvarVeiculo() {
+    let clienteId = document.getElementById("proprietario").value;
+    let marca = document.getElementById("marca").value.trim();
+    let modelo = document.getElementById("modelo").value.trim();
+    let placa = document.getElementById("placa").value.trim().toUpperCase();
+    let ano = document.getElementById("ano").value.trim();
+    let cor = document.getElementById("cor").value.trim();
+    let cliente = clientes.find(function(item) { return item.id === clienteId; });
+
+    if (clientes.length === 0) {
+        alert("Cadastre um cliente primeiro!");
+        return;
+    }
+    if (!cliente || !marca || !modelo || !placa) {
+        alert("Preencha o proprietário, marca, modelo e placa!");
+        return;
+    }
+    if (veiculos.some(function(item) { return String(item.placa).toUpperCase() === placa; })) {
+        alert("Já existe um veículo cadastrado com esta placa!");
+        return;
+    }
+
+    veiculos.push({
+        id: novoId(), clienteId: cliente.id, proprietario: cliente.nome,
+        marca: marca, modelo: modelo, placa: placa, ano: ano, cor: cor
+    });
+    localStorage.setItem("veiculos", JSON.stringify(veiculos));
+    ["marca", "modelo", "placa", "ano", "cor", "proprietario"].forEach(function(id) {
+        document.getElementById(id).value = "";
+    });
+    mostrarVeiculos();
+    alert("Veículo cadastrado com sucesso!");
+}
+
+function mostrarVeiculos() {
+    let lista = document.getElementById("lista");
+    let busca = document.getElementById("busca").value.trim().toLowerCase();
+    lista.innerHTML = "";
+    let encontrados = 0;
+
+    veiculos.forEach(function(veiculo, indice) {
+        let nome = nomeProprietario(veiculo);
+        if (!(String(veiculo.placa || "").toLowerCase().includes(busca) ||
+              nome.toLowerCase().includes(busca))) return;
+        encontrados++;
+
+        let item = document.createElement("div");
+        item.className = "veiculo";
+        let titulo = document.createElement("strong");
+        titulo.textContent = veiculo.marca + " " + veiculo.modelo;
+        let dono = document.createElement("p");
+        dono.textContent = "Proprietário: " + nome;
+        let detalhes = document.createElement("p");
+        detalhes.textContent = "Placa: " + veiculo.placa +
+            " | Ano: " + (veiculo.ano || "Não informado") +
+            " | Cor: " + (veiculo.cor || "Não informada");
+        let excluir = document.createElement("button");
+        excluir.className = "excluir";
+        excluir.textContent = "Excluir veículo";
+        excluir.onclick = function() {
+            if (!confirm("Deseja realmente excluir este veículo?")) return;
+            veiculos.splice(indice, 1);
+            localStorage.setItem("veiculos", JSON.stringify(veiculos));
+            mostrarVeiculos();
+        };
+        item.appendChild(titulo);
+        item.appendChild(dono);
+        item.appendChild(detalhes);
+        item.appendChild(excluir);
+        lista.appendChild(item);
+    });
+    if (encontrados === 0) {
+        let aviso = document.createElement("p");
+        aviso.textContent = busca ? "Nenhum veículo encontrado." : "Nenhum veículo cadastrado.";
+        lista.appendChild(aviso);
+    }
+}
+
+carregarClientes();
+mostrarVeiculos();
+</script>
+
+</body>
+</html>

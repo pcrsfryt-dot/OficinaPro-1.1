@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estoque - OficinaPro</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;font-family:'Segoe UI',Arial,sans-serif;background:#f1f4f9;color:#1e293b}header{background:#101d35;color:white;padding:22px;border-radius:14px}header h1{margin:0}header p{color:#cbd5e1;margin-bottom:0}.card{background:white;padding:20px;border-radius:12px;margin-top:18px}input,select{width:100%;padding:12px;margin:7px 0 14px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}button{border:0;border-radius:8px;background:#1765d1;color:white;padding:12px;font-size:15px;cursor:pointer;margin:5px 5px 5px 0}.secondary{background:#64748b}.danger{background:#c62828}.item{padding:15px;background:#f1f4f9;border-radius:10px;margin:12px 0}.item p{margin:7px 0}.alerta{color:#b45309;font-weight:bold}.resumo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.resumo div{background:#f1f4f9;padding:14px;border-radius:10px}.resumo strong{display:block;font-size:26px;margin-top:6px}a{display:inline-block;margin:20px 0;color:#1765d1}small{color:#64748b}
+</style>
+</head>
+<body>
+<header><h1>📦 OficinaPro</h1><p>Controle de Estoque</p></header>
+<section class="card"><h2>Resumo</h2><div class="resumo"><div>Produtos cadastrados<strong id="totalProdutos">0</strong></div><div>Estoque baixo<strong id="totalBaixo">0</strong></div></div></section>
+<section class="card"><h2 id="tituloForm">Cadastrar produto</h2>
+<label for="nome">Nome da peça ou produto</label><input id="nome" placeholder="Ex.: Filtro de óleo">
+<label for="codigo">Código interno (opcional)</label><input id="codigo" placeholder="Ex.: FIL-001">
+<label for="quantidade">Quantidade inicial</label><input id="quantidade" type="number" min="0" step="1" value="0">
+<label for="minimo">Estoque mínimo</label><input id="minimo" type="number" min="0" step="1" value="2">
+<label for="custo">Preço de custo (R$)</label><input id="custo" type="number" min="0" step="0.01" value="0">
+<label for="preco">Preço de venda (R$)</label><input id="preco" type="number" min="0" step="0.01" value="0">
+<button onclick="salvarProduto()" id="botaoSalvar">Salvar produto</button><button class="secondary" id="cancelar" onclick="limparForm()" style="display:none">Cancelar edição</button>
+</section>
+<section class="card"><h2>Produtos cadastrados</h2><input id="pesquisa" placeholder="Pesquisar nome ou código" oninput="mostrarProdutos()"><div id="lista"></div></section>
+<a href="index.html">← Voltar ao painel</a>
+<script>
+const CHAVE='estoque';let produtos=[];let editando=null;
+function ler(){try{const valor=JSON.parse(localStorage.getItem(CHAVE)||'[]');return Array.isArray(valor)?valor:[]}catch(e){alert('Não foi possível ler o estoque salvo.');return []}}
+function salvar(){try{localStorage.setItem(CHAVE,JSON.stringify(produtos));return true}catch(e){alert('Não foi possível salvar. Verifique o armazenamento.');return false}}
+function idNovo(){return (crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2)}
+function dinheiro(n){return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function inteiro(id){const n=Number(document.getElementById(id).value);return Number.isSafeInteger(n)&&n>=0?n:null}
+function valor(id){const n=Number(document.getElementById(id).value);return Number.isFinite(n)&&n>=0?n:null}
+function salvarProduto(){const nome=document.getElementById('nome').value.trim();const codigo=document.getElementById('codigo').value.trim();const quantidade=inteiro('quantidade'),minimo=inteiro('minimo'),custo=valor('custo'),preco=valor('preco');if(!nome||[quantidade,minimo,custo,preco].some(v=>v===null)){alert('Preencha o nome e use números válidos, sem valores negativos.');return}if(codigo&&produtos.some(p=>p.codigo&&p.codigo.toLowerCase()===codigo.toLowerCase()&&p.id!==editando)){alert('Já existe um produto com esse código.');return}
+const anterior=[...produtos];if(editando){const i=produtos.findIndex(p=>p.id===editando);if(i<0)return;produtos[i]={...produtos[i],nome,codigo,minimo,custo,preco};}else{produtos.push({id:idNovo(),nome,codigo,quantidade,minimo,custo,preco});}
+if(!salvar()){produtos=anterior;return}limparForm();mostrarProdutos();alert('Produto salvo com sucesso!')}
+function limparForm(){editando=null;['nome','codigo'].forEach(id=>document.getElementById(id).value='');document.getElementById('quantidade').value='0';document.getElementById('minimo').value='2';document.getElementById('custo').value='0';document.getElementById('preco').value='0';document.getElementById('quantidade').disabled=false;document.getElementById('tituloForm').textContent='Cadastrar produto';document.getElementById('botaoSalvar').textContent='Salvar produto';document.getElementById('cancelar').style.display='none'}
+function editar(id){const p=produtos.find(x=>x.id===id);if(!p)return;editando=id;['nome','codigo','quantidade','minimo','custo','preco'].forEach(k=>document.getElementById(k).value=p[k]??'');document.getElementById('quantidade').disabled=true;document.getElementById('tituloForm').textContent='Editar produto';document.getElementById('botaoSalvar').textContent='Salvar alterações';document.getElementById('cancelar').style.display='inline-block';window.scrollTo(0,0)}
+function movimentar(id,tipo){const p=produtos.find(x=>x.id===id);if(!p)return;const entrada=prompt('Quantidade para '+(tipo==='entrada'?'entrada':'saída')+':','1');if(entrada===null)return;const n=Number(entrada);if(!Number.isSafeInteger(n)||n<=0){alert('Digite uma quantidade inteira maior que zero.');return}if(tipo==='saida'&&n>p.quantidade){alert('Quantidade insuficiente em estoque.');return}const anterior=p.quantidade;p.quantidade+=tipo==='entrada'?n:-n;if(!salvar()){p.quantidade=anterior;return}mostrarProdutos()}
+function excluir(id){const p=produtos.find(x=>x.id===id);if(!p||!confirm('Excluir o produto '+p.nome+'?'))return;const anterior=[...produtos];produtos=produtos.filter(x=>x.id!==id);if(!salvar()){produtos=anterior;return}if(editando===id)limparForm();mostrarProdutos()}
+function texto(tag,conteudo){const el=document.createElement(tag);el.textContent=conteudo;return el}
+function botao(rotulo,classe,acao){const b=document.createElement('button');b.textContent=rotulo;if(classe)b.className=classe;b.onclick=acao;return b}
+function mostrarProdutos(){const lista=document.getElementById('lista');lista.innerHTML='';const busca=document.getElementById('pesquisa').value.toLowerCase().trim();document.getElementById('totalProdutos').textContent=produtos.length;document.getElementById('totalBaixo').textContent=produtos.filter(p=>p.quantidade<=p.minimo).length;const filtrados=produtos.filter(p=>(p.nome+' '+(p.codigo||'')).toLowerCase().includes(busca)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));if(!filtrados.length){lista.appendChild(texto('p','Nenhum produto encontrado.'));return}filtrados.forEach(p=>{const item=document.createElement('div');item.className='item';item.appendChild(texto('strong',p.nome));item.appendChild(texto('p','Código: '+(p.codigo||'Não informado')));item.appendChild(texto('p','Quantidade: '+p.quantidade+' | Mínimo: '+p.minimo));item.appendChild(texto('p','Custo: '+dinheiro(p.custo)+' | Venda: '+dinheiro(p.preco)));if(p.quantidade<=p.minimo){const aviso=texto('p','⚠️ Estoque baixo');aviso.className='alerta';item.appendChild(aviso)}item.appendChild(botao('➕ Entrada','',()=>movimentar(p.id,'entrada')));item.appendChild(botao('➖ Saída','secondary',()=>movimentar(p.id,'saida')));item.appendChild(botao('✏️ Editar','secondary',()=>editar(p.id)));item.appendChild(botao('🗑️ Excluir','danger',()=>excluir(p.id)));lista.appendChild(item)})}
+produtos=ler();mostrarProdutos();
+</script>
+</body>
+</html>

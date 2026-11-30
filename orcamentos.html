@@ -1,0 +1,481 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orçamentos - OficinaPro</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 18px;
+  font-family: Arial, sans-serif;
+  background: #f1f4f9;
+  color: #1e293b;
+}
+
+header {
+  background: #101d35;
+  color: white;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+header h1 { margin: 0; }
+
+.card {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+  margin-top: 18px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+button {
+  background: #1765d1;
+  color: white;
+  border: none;
+  padding: 13px;
+  border-radius: 8px;
+  font-size: 16px;
+  margin: 5px 0;
+  width: 100%;
+}
+
+.secundario { background: #64748b; }
+.excluir { background: #dc3545; }
+
+.linha {
+  background: #f1f4f9;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+}
+
+.total {
+  text-align: right;
+  font-size: 23px;
+  font-weight: bold;
+}
+
+#documento {
+  background: white;
+  padding: 20px;
+  border: 1px solid #ddd;
+  overflow-wrap: anywhere;
+}
+
+#documento h2 {
+  text-align: center;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tabela th, .tabela td {
+  border: 1px solid #999;
+  padding: 7px;
+  text-align: left;
+}
+
+.tabela th {
+  background: #eee;
+}
+
+a {
+  color: #1765d1;
+  display: inline-block;
+  margin-top: 20px;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body {
+    background: white;
+    padding: 0;
+  }
+
+  header, .card, .acoes, a {
+    display: none !important;
+  }
+
+  #documento {
+    display: block !important;
+    border: none;
+    padding: 0;
+  }
+
+  .tabela tr {
+    break-inside: avoid;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🔧 OficinaPro</h1>
+  <p>Orçamentos para clientes</p>
+</header>
+
+<div class="card">
+  <h2>Dados da oficina</h2>
+
+  <label>Nome da oficina</label>
+  <input id="oficina" placeholder="Nome da oficina">
+
+  <label>Telefone da oficina</label>
+  <input id="telefoneOficina" type="tel"
+    placeholder="Telefone">
+
+  <label>Endereço da oficina</label>
+  <input id="endereco" placeholder="Endereço">
+</div>
+
+<div class="card">
+  <h2>Novo orçamento</h2>
+
+  <label>Cliente</label>
+  <select id="cliente" onchange="carregarVeiculos()">
+    <option value="">Selecione</option>
+  </select>
+
+  <label>Veículo</label>
+  <select id="veiculo">
+    <option value="">Selecione</option>
+  </select>
+
+  <label>Validade do orçamento</label>
+  <input type="date" id="validade">
+
+  <h3>Serviços e peças</h3>
+
+  <div id="itens"></div>
+
+  <button type="button" class="secundario"
+    onclick="adicionarItem()">
+    + Adicionar item
+  </button>
+
+  <label>Observações</label>
+  <textarea id="observacoes"
+    placeholder="Informações adicionais"></textarea>
+
+  <p class="total" id="totalTela">Total: R$ 0,00</p>
+
+  <button onclick="gerarOrcamento()">
+    📄 Gerar orçamento
+  </button>
+</div>
+
+<div class="acoes card">
+  <h2>Impressão</h2>
+  <button onclick="imprimirOrcamento()">
+    🖨️ Imprimir / Salvar PDF
+  </button>
+  <p>
+    Primeiro gere o orçamento. Depois escolha
+    a impressora ou a opção de salvar em PDF.
+  </p>
+</div>
+
+<section id="documento" style="display:none"></section>
+
+<a href="index.html">← Voltar ao painel</a>
+
+<script>
+function ler(chave) {
+  try {
+    const dados = JSON.parse(
+      localStorage.getItem(chave) || "[]"
+    );
+    return Array.isArray(dados) ? dados : [];
+  } catch {
+    return [];
+  }
+}
+
+let clientes = ler("clientes");
+let veiculos = ler("veiculos");
+let gerado = false;
+
+const dinheiro = valor =>
+  Number(valor).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  });
+
+function elemento(tag, texto) {
+  const el = document.createElement(tag);
+  el.textContent = texto;
+  return el;
+}
+
+function carregarClientes() {
+  const campo = document.getElementById("cliente");
+  campo.innerHTML = '<option value="">Selecione</option>';
+
+  clientes.forEach((c, i) => {
+    const op = document.createElement("option");
+    op.value = i;
+    op.textContent = c.nome;
+    campo.appendChild(op);
+  });
+}
+
+function carregarVeiculos() {
+  const campo = document.getElementById("veiculo");
+  campo.innerHTML = '<option value="">Selecione</option>';
+
+  const indice = document.getElementById("cliente").value;
+  if (indice === "") return;
+
+  const cliente = clientes[Number(indice)];
+
+  veiculos.forEach((v, i) => {
+    let pertence = false;
+
+    if (v.clienteId != null && cliente.id != null) {
+      pertence = String(v.clienteId) === String(cliente.id);
+    } else {
+      const nomesIguais = clientes.filter(
+        c => c.nome === v.proprietario
+      );
+      pertence = nomesIguais.length === 1 &&
+        nomesIguais[0] === cliente;
+    }
+
+    if (pertence) {
+      const op = document.createElement("option");
+      op.value = i;
+      op.textContent =
+        v.marca + " " + v.modelo + " - " + v.placa;
+      campo.appendChild(op);
+    }
+  });
+}
+
+function adicionarItem() {
+  const div = document.createElement("div");
+  div.className = "linha";
+
+  div.innerHTML = `
+    <label>Descrição</label>
+    <input class="descricao"
+      placeholder="Ex: Troca de óleo">
+
+    <label>Quantidade</label>
+    <input class="quantidade"
+      type="number" min="0.01" step="0.01" value="1">
+
+    <label>Valor unitário (R$)</label>
+    <input class="valor"
+      type="number" min="0" step="0.01" value="0">
+
+    <button type="button" class="excluir">
+      Remover item
+    </button>
+  `;
+
+  div.querySelector(".excluir").onclick = () => {
+    div.remove();
+    atualizarTotal();
+  };
+
+  div.querySelectorAll("input").forEach(input => {
+    input.addEventListener("input", atualizarTotal);
+  });
+
+  document.getElementById("itens").appendChild(div);
+  atualizarTotal();
+}
+
+function obterItens() {
+  return Array.from(
+    document.querySelectorAll("#itens .linha")
+  ).map(div => ({
+    descricao: div.querySelector(".descricao").value.trim(),
+    quantidade: Number(
+      div.querySelector(".quantidade").value
+    ),
+    valor: Number(div.querySelector(".valor").value)
+  }));
+}
+
+function atualizarTotal() {
+  const total = obterItens().reduce(
+    (soma, item) =>
+      soma + item.quantidade * item.valor, 0
+  );
+
+  document.getElementById("totalTela")
+    .textContent = "Total: " + dinheiro(total);
+
+  gerado = false;
+}
+
+function criarLinha(tabela, valores, cabecalho = false) {
+  const tr = document.createElement("tr");
+
+  valores.forEach(valor => {
+    const celula = document.createElement(
+      cabecalho ? "th" : "td"
+    );
+    celula.textContent = valor;
+    tr.appendChild(celula);
+  });
+
+  tabela.appendChild(tr);
+}
+
+function gerarOrcamento() {
+  const ic = document.getElementById("cliente").value;
+  const iv = document.getElementById("veiculo").value;
+  const oficina = document.getElementById("oficina")
+    .value.trim();
+
+  if (!oficina || ic === "" || iv === "") {
+    alert("Informe a oficina, o cliente e o veículo.");
+    return;
+  }
+
+  const itens = obterItens();
+
+  if (!itens.length || itens.some(item =>
+    !item.descricao ||
+    !Number.isFinite(item.quantidade) ||
+    item.quantidade <= 0 ||
+    !Number.isFinite(item.valor) ||
+    item.valor < 0
+  )) {
+    alert("Confira a descrição, quantidade e valor dos itens.");
+    return;
+  }
+
+  const cliente = clientes[Number(ic)];
+  const veiculo = veiculos[Number(iv)];
+
+  const doc = document.getElementById("documento");
+  doc.innerHTML = "";
+
+  doc.appendChild(elemento("h2", oficina));
+  doc.appendChild(elemento(
+    "p",
+    "Telefone: " +
+    document.getElementById("telefoneOficina").value
+  ));
+  doc.appendChild(elemento(
+    "p",
+    "Endereço: " +
+    document.getElementById("endereco").value
+  ));
+
+  doc.appendChild(elemento("hr", ""));
+  doc.appendChild(elemento("h2", "ORÇAMENTO"));
+
+  doc.appendChild(elemento(
+    "p",
+    "Emissão: " + new Date().toLocaleDateString("pt-BR")
+  ));
+
+  doc.appendChild(elemento(
+    "p", "Cliente: " + cliente.nome
+  ));
+
+  doc.appendChild(elemento(
+    "p",
+    "Telefone do cliente: " + (cliente.telefone || "")
+  ));
+
+  doc.appendChild(elemento(
+    "p",
+    "Veículo: " + veiculo.marca + " " +
+    veiculo.modelo + " | Placa: " + veiculo.placa
+  ));
+
+  const validade = document.getElementById("validade").value;
+  if (validade) {
+    doc.appendChild(elemento(
+      "p",
+      "Válido até: " + validade.split("-").reverse().join("/")
+    ));
+  }
+
+  const tabela = document.createElement("table");
+  tabela.className = "tabela";
+
+  criarLinha(tabela, [
+    "Descrição", "Qtd.", "Unitário", "Subtotal"
+  ], true);
+
+  let total = 0;
+
+  itens.forEach(item => {
+    const subtotal = item.quantidade * item.valor;
+    total += subtotal;
+
+    criarLinha(tabela, [
+      item.descricao,
+      String(item.quantidade).replace(".", ","),
+      dinheiro(item.valor),
+      dinheiro(subtotal)
+    ]);
+  });
+
+  doc.appendChild(tabela);
+
+  doc.appendChild(elemento(
+    "h2", "TOTAL: " + dinheiro(total)
+  ));
+
+  const obs = document.getElementById("observacoes")
+    .value.trim();
+
+  if (obs) {
+    doc.appendChild(elemento("p", "Observações: " + obs));
+  }
+
+  doc.appendChild(elemento(
+    "p", "Documento de orçamento. Não é nota fiscal."
+  ));
+
+  doc.style.display = "block";
+  gerado = true;
+
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+function imprimirOrcamento() {
+  if (!gerado) {
+    alert("Gere o orçamento antes de imprimir.");
+    return;
+  }
+
+  window.print();
+}
+
+carregarClientes();
+adicionarItem();
+</script>
+
+</body>
+</html>

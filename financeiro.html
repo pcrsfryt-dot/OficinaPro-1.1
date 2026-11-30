@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financeiro - OficinaPro</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;font-family:'Segoe UI',Arial,sans-serif;background:#f1f4f9;color:#1e293b}header{background:#101d35;color:white;padding:22px;border-radius:14px}header h1{margin:0}header p{color:#cbd5e1}.card{background:white;padding:20px;border-radius:12px;margin-top:18px}h2{font-size:21px}.resumo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}.resumo .card{margin:0;padding:14px;overflow-wrap:anywhere}.resumo small{color:#64748b}.resumo strong{display:block;font-size:clamp(15px,3.5vw,23px);margin-top:8px}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;margin-top:6px}button{width:100%;border:0;border-radius:8px;padding:13px;font-size:16px;background:#1765d1;color:white;margin-top:14px;cursor:pointer}.secundario{background:#64748b}.excluir{background:#dc3545}.registro{padding:15px;border-radius:9px;background:#f1f4f9;margin-top:12px;overflow-wrap:anywhere}.registro p{margin:7px 0}.positivo{color:#167047}.negativo{color:#b42318}.filtros{display:grid;grid-template-columns:1fr 1fr;gap:10px}a{display:inline-block;margin:22px 0;color:#1765d1}@media(max-width:450px){.resumo{grid-template-columns:1fr}.filtros{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>💰 OficinaPro</h1><p>Controle financeiro</p></header>
+<section class="resumo" aria-label="Resumo financeiro">
+<div class="card"><small>Receitas</small><strong id="receitas">R$ 0,00</strong></div>
+<div class="card"><small>Despesas</small><strong id="despesas">R$ 0,00</strong></div>
+<div class="card"><small>Saldo</small><strong id="saldo">R$ 0,00</strong></div>
+</section>
+<section class="card">
+<h2 id="titulo">Novo lançamento</h2>
+<label for="tipo">Tipo</label><select id="tipo" onchange="atualizarCategorias()"><option value="receita">Receita (entrada)</option><option value="despesa">Despesa (saída)</option></select>
+<label for="data">Data</label><input type="date" id="data">
+<label for="descricao">Descrição</label><input id="descricao" maxlength="150" placeholder="Ex: Troca de óleo / Conta de energia">
+<label for="categoria">Categoria</label><select id="categoria"></select>
+<label for="valor">Valor (R$)</label><input id="valor" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ex: 150,00">
+<button onclick="salvar()" id="salvarBtn">Salvar lançamento</button>
+<button class="secundario" id="cancelarBtn" onclick="limpar()" style="display:none">Cancelar edição</button>
+</section>
+<section class="card">
+<h2>Histórico financeiro</h2>
+<label for="pesquisa">Pesquisar</label><input id="pesquisa" placeholder="Descrição ou categoria" oninput="mostrar()">
+<div class="filtros">
+<div><label for="filtroTipo">Tipo</label><select id="filtroTipo" onchange="mostrar()"><option value="todos">Todos</option><option value="receita">Receitas</option><option value="despesa">Despesas</option></select></div>
+<div><label for="filtroMes">Mês</label><input type="month" id="filtroMes" onchange="mostrar()"></div>
+</div>
+<button class="secundario" onclick="document.getElementById('filtroMes').value='';document.getElementById('filtroTipo').value='todos';document.getElementById('pesquisa').value='';mostrar()">Limpar filtros</button>
+<div id="lista"></div>
+</section>
+<a href="index.html">← Voltar ao painel</a>
+<script>
+const CHAVE='financeiro';
+const categorias={receita:['Serviços','Venda de peças','Outras receitas'],despesa:['Compra de peças','Fornecedor','Aluguel','Energia','Água','Salários','Impostos','Outras despesas']};
+let lancamentos=[];
+let editando=null;
+function carregar(){try{const valor=JSON.parse(localStorage.getItem(CHAVE)||'[]');if(!Array.isArray(valor))throw Error('Formato inválido');lancamentos=valor;}catch(e){alert('Não foi possível ler os lançamentos salvos. Nenhum dado será sobrescrito até corrigir o armazenamento.');document.getElementById('salvarBtn').disabled=true;}}
+function persistir(novos){try{localStorage.setItem(CHAVE,JSON.stringify(novos));lancamentos=novos;return true;}catch(e){alert('Não foi possível salvar. Confira o armazenamento do navegador.');return false;}}
+function idNovo(){return (crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
+function moeda(v){return Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function atualizarCategorias(selecionada){const tipo=document.getElementById('tipo').value;const campo=document.getElementById('categoria');campo.innerHTML='';categorias[tipo].forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;campo.appendChild(o)});if(selecionada&&categorias[tipo].includes(selecionada))campo.value=selecionada;}
+function salvar(){const tipo=document.getElementById('tipo').value;const data=document.getElementById('data').value;const descricao=document.getElementById('descricao').value.trim();const categoria=document.getElementById('categoria').value;const numero=Number(document.getElementById('valor').value);if(!data||!descricao||!Number.isFinite(numero)||numero<=0||!categorias[tipo].includes(categoria)){alert('Preencha data, descrição, categoria e um valor maior que zero.');return;}const centavos=Math.round(numero*100);if(!Number.isSafeInteger(centavos)||centavos<=0){alert('Informe um valor válido.');return;}const item={id:editando||idNovo(),tipo,data,descricao,categoria,centavos};let novos;if(editando){if(!lancamentos.some(l=>l.id===editando)){alert('Lançamento não encontrado.');return;}novos=lancamentos.map(l=>l.id===editando?item:l);}else{novos=[...lancamentos,item];}if(!persistir(novos))return;limpar();mostrar();alert('Lançamento salvo com sucesso!');}
+function limpar(){editando=null;document.getElementById('tipo').value='receita';atualizarCategorias();document.getElementById('data').value=new Date().toLocaleDateString('en-CA');document.getElementById('descricao').value='';document.getElementById('valor').value='';document.getElementById('titulo').textContent='Novo lançamento';document.getElementById('salvarBtn').textContent='Salvar lançamento';document.getElementById('cancelarBtn').style.display='none';}
+function editar(id){const l=lancamentos.find(x=>x.id===id);if(!l)return;editando=id;document.getElementById('tipo').value=l.tipo;atualizarCategorias(l.categoria);document.getElementById('data').value=l.data;document.getElementById('descricao').value=l.descricao;document.getElementById('valor').value=(l.centavos/100).toFixed(2);document.getElementById('titulo').textContent='Editar lançamento';document.getElementById('salvarBtn').textContent='Salvar alterações';document.getElementById('cancelarBtn').style.display='block';window.scrollTo(0,0);}
+function excluir(id){if(!confirm('Excluir este lançamento financeiro?'))return;const novos=lancamentos.filter(l=>l.id!==id);if(!persistir(novos))return;if(editando===id)limpar();mostrar();}
+function adicionarTexto(pai,tag,texto,classe){const el=document.createElement(tag);el.textContent=texto;if(classe)el.className=classe;pai.appendChild(el);return el;}
+function mostrar(){const pesquisa=document.getElementById('pesquisa').value.toLocaleLowerCase('pt-BR');const tipo=document.getElementById('filtroTipo').value;const mes=document.getElementById('filtroMes').value;const lista=document.getElementById('lista');lista.innerHTML='';let receita=0,despesa=0;for(const l of lancamentos){if(l.tipo==='receita')receita+=l.centavos;else if(l.tipo==='despesa')despesa+=l.centavos;}document.getElementById('receitas').textContent=moeda(receita/100);document.getElementById('despesas').textContent=moeda(despesa/100);document.getElementById('saldo').textContent=moeda((receita-despesa)/100);const filtrados=lancamentos.filter(l=>(tipo==='todos'||l.tipo===tipo)&&(!mes||l.data.startsWith(mes))&&(l.descricao+' '+l.categoria).toLocaleLowerCase('pt-BR').includes(pesquisa)).sort((a,b)=>b.data.localeCompare(a.data));if(!filtrados.length){adicionarTexto(lista,'p','Nenhum lançamento encontrado.');return;}filtrados.forEach(l=>{const card=document.createElement('div');card.className='registro';adicionarTexto(card,'strong',l.descricao);adicionarTexto(card,'p',l.data.split('-').reverse().join('/')+' • '+l.categoria);adicionarTexto(card,'p',(l.tipo==='receita'?'Entrada: ':'Saída: ')+moeda(l.centavos/100),l.tipo==='receita'?'positivo':'negativo');const b1=document.createElement('button');b1.className='secundario';b1.textContent='Editar';b1.onclick=()=>editar(l.id);card.appendChild(b1);const b2=document.createElement('button');b2.className='excluir';b2.textContent='Excluir';b2.onclick=()=>excluir(l.id);card.appendChild(b2);lista.appendChild(card);});}
+carregar();limpar();mostrar();
+</script>
+</body>
+</html>
