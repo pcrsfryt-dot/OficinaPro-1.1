@@ -1,0 +1,45 @@
+
+{
+  "name": "oficinapro",
+  "version": "1.1.0",
+  "description": "OficinaPro - Sistema de gerenciamento de oficinas",
+  "main": "main.js",
+  "author": "OficinaPro",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win32": "electron-builder --win portable --ia32"
+  },
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.oficinapro.desktop",
+    "productName": "OficinaPro",
+    "asar": true,
+    "files": [
+      "main.js",
+      "package.json",
+      "*.html",
+      "*.css",
+      "*.js",
+      "assets/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "ia32"
+          ]
+        }
+      ],
+      "artifactName": "OficinaPro-v${version}-Windows-32bits.${ext}"
+    }
+  }
+}
