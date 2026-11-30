@@ -1,0 +1,52 @@
+
+name: Compilar OficinaPro v1.1 Windows 32 bits
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Gerar EXE Windows 32 bits
+    runs-on: windows-latest
+
+    steps:
+      - name: Baixar arquivos do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verificar arquivos obrigatorios
+        shell: pwsh
+        run: |
+          if (!(Test-Path "index.html")) {
+            throw "Arquivo index.html nao encontrado!"
+          }
+
+          if (!(Test-Path "main.js")) {
+            throw "Arquivo main.js nao encontrado!"
+          }
+
+          if (!(Test-Path "package.json")) {
+            throw "Arquivo package.json nao encontrado!"
+          }
+
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+
+      - name: Compilar OficinaPro
+        run: npm run dist:win32
+
+      - name: Disponibilizar executavel
+        uses: actions/upload-artifact@v4
+        with:
+          name: OficinaPro-v1.1-Windows-32bits
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+          
